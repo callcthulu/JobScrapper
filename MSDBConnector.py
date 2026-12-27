@@ -1,14 +1,6 @@
+from contextlib import closing
+
 import pyodbc as db
-import sqlalchemy as sa
-"""
-to-do: create connectorusing SQL Alchemy which:
-- create classes based on database architecture
-- provide abstract, methods to:
-    basic: select, insert, delete, update
-    temporal tables usage
-    looking for duplicates on db and using temporal tables or some other methods to mark that type of records
-    merging data
-"""
 
 
 class MSDBConnector:
@@ -20,29 +12,24 @@ class MSDBConnector:
 
     def setPath(self, path):
         self.path = path
-        with open(self.path,"r") as file:
+        with open(self.path) as file:
             self.conString = file.read()
-            """
-                                          'Driver={SQL Server};'
-                                          'Server=server_name;'
-                                          'Database=db_name;'
-                                          'Trusted_Connection=yes;'
-            """
 
     def setSQL(self, sql):
         self.sql = sql
 
     def connect(self, get=None):
-        con = db.connect(self.conString)
-        cursor = con.cursor()
-        if get:
-            results = [row for row in cursor.execute(self.sql)]
-            con.close
-            return results
-        else:
-            cursor.execute(self.sql)
-            con.commit()
-            print("executed")
-            con.close
+        if not get:
+            # Existing callers execute one statement without parameters.
+            return self.execute_rows([()])
+        with closing(db.connect(self.conString)) as connection:
+            return list(connection.cursor().execute(self.sql))
 
-
+    def execute_rows(self, rows):
+        """Reuse the connection, preserving the original per-row commit boundary."""
+        with closing(db.connect(self.conString)) as connection:
+            cursor = connection.cursor()
+            for params in rows:
+                cursor.execute(self.sql, *params)
+                connection.commit()
+                print("executed")

@@ -130,3 +130,9 @@ dmypy.json
 .pyre/
 
 # End of https://www.gitignore.io/api/python
+
+# Local database connection settings
+settings.txt
+*.dsn
+*.key
+*.pem

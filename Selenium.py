@@ -1,9 +1,6 @@
-from unittest.mock import inplace
-
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 import pandas as pd
-import codecs
 from bs4 import BeautifulSoup
 import MSDBConnector as mdc
 
@@ -47,7 +44,8 @@ def prepareDataToDB(df):
         if '-' in string:
             result = [getNumber(salary) for salary in string.split('-')] + [string.split(' ')[-1].upper()]
         elif any(char.isdigit() for char in string):
-            result = [getNumber(string), getNumber(string), string.split(' ')[-1]]
+            amount = getNumber(string)
+            result = [amount, amount, string.split(' ')[-1]]
         else:
             result = [None, None, None]
         return pd.Series(result, index=['salaryMin', 'salaryMax', 'currency'])
@@ -61,7 +59,7 @@ def prepareDataToDB(df):
         if x[0].isdigit() else str(pd.to_datetime('today'))[0:-7])
     df['tags'] = df['tag'].apply(lambda x: x.lower() if x is not None else None)
     df['ifRemote'] = df['remote'].apply(lambda x: 0 if x is None else 1)
-    df.drop(columns=columnList, axis=1, inplace=True)
+    df.drop(columns=columnList, inplace=True)
 
     return df
 
@@ -158,42 +156,13 @@ sql = """
           ,[postingDate]
           ,[tagTag]
           ,[ifRemote] )
-        VALUES (
-                %s
-                );
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
-for row in df.iterrows():
-    values = ''
-    for item in row[1]:
-        values = values + ",'" + str(item) + "'"
-    #print(sql % (values[1:],))
-    con.setSQL((sql % (values[1:],)))
-    con.connect()
-    """site;url;category;category;jobTitle;salaryMin;salaryMax;currency;name;street;city;postingDate;tags;ifRemote"""
-    # print(row)
-    # for col, item in row:
-    #      values = values + ",'" + str(item) + "'"
-    # print(values)
-    # con.setSQL((sql %(values[1:0],)))
-    # con.connect()
-
-
-# for key,value in dict.items():
-#    if type(value) is list:
-#        print(key+ " : " + ", ".join(value))
-#    else:
-#        print(key + " : "+value)
-# title = soup.find_all("span",class_="title")
-# for t in title:
-#    print(t.text)
-# do magic wtih bs4
-# save as dataframe + datesb
-# dataframe to db then
-
-""""
-file_object = codecs.open("site.txt", "w", "utf-8")
-html = browser.page_source
-file_object.write(html)
-"""
-# with open("site.txt", "w+", "utf-8") as f:
-#    f.write(page)
+if not df.empty:
+    fields = [
+        "site", "url", "category", "jobTitle", "salaryMin", "salaryMax", "currency",
+        "name", "street", "city", "postingDate", "tags", "ifRemote",
+    ]
+    con.setSQL(sql)
+    rows = df[fields].itertuples(index=False, name=None)
+    con.execute_rows(tuple(map(str, row)) for row in rows)
